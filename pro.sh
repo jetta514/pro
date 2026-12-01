@@ -6,14 +6,14 @@ GREENB="$(printf '\033[48;5;118m')"
 YELLOWB="$(printf '\033[48;5;226m')"
 SIRENB="$(printf '\033[48;5;135m')"
 PURPLEB="$(printf '\033[48;5;128m')"
-CYANB="$(printf '\033[48;5;')"
-WHITEB="$(printf '\033[48;5;')"
+CYANB="$(printf '\033[48;5;51m')"
+WHITEB="$(printf '\033[48;5;231m')"
 
 # Цвет текста
 RED="$(printf '\033[38;5;196m')"
 GREEN="$(printf '\033[38;5;118m')"
 YELLOW="$(printf '\033[38;5;226m')"
-SIREN="$(printf '\033[38;135m')"
+SIREN="$(printf '\033[38;5;135m')"
 PURPLE="$(printf '\033[38;5;128m')"
 CYAN="$(printf '\033[0;36m')"
 WHITE="$(printf '\033[0;37m')"
@@ -146,9 +146,9 @@ daijin_add() {
 	sleep 3
 	clear
 	pkg install jq coreutils file proot tar xz-utils gzip -y
-	git clone https://github.com/RuriOSS/daijin.git && cd daijin
-	sed -i '/pkg install/s/$/ -y/' ~/daijin/build.sh && ./build.sh
-  arch="$(dpkg --print-architecture)"
+	git clone https://github.com/RuriOSS/daijin.git "$HOME/daijin" && cd "$HOME/daijin" || return 1
+	sed -i '/pkg install/s/$/ -y/' build.sh && ./build.sh
+	arch="$(dpkg --print-architecture)"
 	sleep 3
 	clear
 	sleep 3
@@ -367,6 +367,134 @@ EOF
 	sleep 3
 }
 
+style_add() {
+
+	clear
+	center_text "Установка шрифтов и цветовых схем"
+	sleep 3
+	clear
+
+	mkdir -p $HOME/.config/fish/functions
+
+	# Автоматическая установка готового шрифта
+	mkdir -p ~/.termux
+	wget https://github.com/romkatv/powerlevel10k-media/raw/master/MesloLGS%20NF%20Regular.ttf -O ~/.termux/font.ttf
+	termux-reload-settings
+	clear
+	git clone https://github.com/adi1090x/termux-style
+	mkdir -p ~/.style
+	cp -r ~/termux-style/colors ~/.style
+	cp -r ~/termux-style/fonts ~/.style
+	rm -rf ~/termux-style
+
+	# Создание функции для быстрой смены шрифта и цветовой схемы
+   cat > $HOME/.config/fish/functions/sfont.fish << 'EOF'
+function sfont --description 'Выбор файла шрифта и его перемещение в ~/.termux'
+	set -l font_dir ~/.style/fonts
+	set -l target_dir ~/.termux
+
+	# Проверка существования директории
+	if not test -d "$font_dir"
+		echo "Ошибка: Директория $font_dir не найдена."
+		return 1
+	end
+
+	# Получаем список файлов
+	set -l files (ls -1 "$font_dir" 2>/dev/null)
+
+	if test -z "$files"
+		echo "В директории $font_dir нет файлов."
+		return 1
+	end
+
+	# Выводим меню
+	echo "Доступные файлы:"
+	set -l i 1
+	for f in $files
+		echo "$i) $f"
+		set i (math $i + 1)
+	end
+
+	# Запрашиваем ввод
+	read -p 'echo -n "Выберите номер файла: "' choice
+
+	# Валидация ввода (только цифры в пределах списка)
+	if string match -q -r '^[0-9]+$' "$choice"
+		if test "$choice" -ge 1 -a "$choice" -lt $i
+			set -l selected_file $files[$choice]
+
+			# Перемещение файла
+			cp "$font_dir/$selected_file" "$target_dir/font.ttf"
+
+			echo "Успешно: файл '$selected_file' перемещен в $target_dir/"
+			termux-reload-settings
+
+		else
+			echo "Ошибка: введен неверный номер."
+		end
+	else
+			echo "Ошибка: пожалуйста, введите число."
+	end
+end
+EOF
+
+   cat > $HOME/.config/fish/functions/scolor.fish << 'EOF'
+function scolor --description 'Выбор файла шрифта и его перемещение в
+~/.termux'
+	set -l color_dir ~/.style/colors
+	set -l target_dir ~/.termux
+
+	# Проверка существования директории
+	if not test -d "$color_dir"
+		echo "Ошибка: Директория $font_dir не найдена."
+		return 1
+	end
+
+	# Получаем список файлов
+	set -l files (ls -1 "$color_dir" 2>/dev/null)
+
+	if test -z "$files"
+		echo "В директории $color_dir нет файлов."
+		return 1
+	end
+
+	# Выводим меню
+	echo "Доступные файлы:"
+	set -l i 1
+	for f in $files
+		echo "$i) $f"
+		set i (math $i + 1)
+	end
+
+	# Запрашиваем ввод
+	read -p 'echo -n "Выберите номер файла: "' choice
+
+	# Валидация ввода (только цифры в пределах списка)
+	if string match -q -r '^[0-9]+$' "$choice"
+		if test "$choice" -ge 1 -a "$choice" -lt $i
+			set -l selected_file $files[$choice]
+
+			# Копирование файла
+			cp "$color_dir/$selected_file" "$target_dir/colors.properties"
+
+			echo "Успешно: файл '$selected_file' перемещен в $target_dir/"
+			termux-reload-settings
+
+		else
+			echo "Ошибка: введен неверный номер."
+		end
+	else
+			echo "Ошибка: пожалуйста, введите число."
+	end
+end
+EOF
+
+	clear
+	center_text "Установка шрифтов и цветовых схем завершена"
+	sleep 3
+
+}
+
 run_all() {
 	termux_add
 	nano_add
@@ -401,6 +529,7 @@ grand_menu() {
 		case $choice in
 			1) termux_menu ;;
       2) shell_menu ;;
+			8) run_all ;;
 			0) clear; center_text "Выход..."; exit 0 ;;
 			*) echo -e "${RED}Неверный ввод, попробуйте снова.${RESET}"; sleep 1 ;;
 		esac
@@ -423,7 +552,7 @@ termux_menu() {
 		echo -e "     ${YELLOW}[0]${RESET} ${RED}Назад${RESET}"
 		echo ""
 
-		read -p "$(echo -e ${SIREN}"  Выберите пункт меню (0-8): "${RESET})" choice
+		read -p "$(echo -e ${SIREN}"  Выберите пункт меню (0-4): "${RESET})" choice
 
 		case $choice in
 			1) termux_add ;;
@@ -451,11 +580,12 @@ shell_menu() {
 		echo -e "     ${YELLOW}[0]${RESET} ${RED}Назад${RESET}"
 		echo ""
 
-		read -p "$(echo -e ${SIREN}"  Выберите пункт меню (0-8): "${RESET})" choice
+		read -p "$(echo -e ${SIREN}"  Выберите пункт меню (0-4): "${RESET})" choice
 
 		case $choice in
 			1) fish_add ;;
       2) zsh_add ;;
+			4) fish_add; zsh_add ;;
 			0) grand_menu ;;
 			*) echo -e "${RED}Неверный ввод, попробуйте снова.${RESET}"; sleep 1 ;;
 		esac
